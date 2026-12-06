@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RubUP Mini App</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background-color: #0b1120; color: #f8fafc; padding-bottom: 85px; user-select: none; }
+        
+        /* Шапка с балансом */
+        .header { background: linear-gradient(135deg, #4f46e5, #7c3aed); padding: 18px 20px; border-radius: 0 0 24px 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(79, 70, 229, 0.35); }
+        .balance-box { text-align: left; }
+        .balance-title { font-size: 11px; opacity: 0.8; text-transform: uppercase; letter-spacing: 0.8px; }
+        .balance-amount { font-size: 28px; font-weight: 800; margin-top: 2px; }
+        .user-badge { background: rgba(255,255,255,0.18); padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+
+        .container { padding: 14px; }
+        .section { display: none; }
+        .section.active { display: block; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Панель выбора ставки */
+        .bet-panel { background: #1e293b; border-radius: 16px; padding: 12px; margin-bottom: 14px; border: 1px solid #334155; }
+        .bet-label { font-size: 12px; color: #94a3b8; margin-bottom: 8px; display: flex; justify-content: space-between; }
+        .bet-controls { display: flex; gap: 6px; }
+        .bet-input { width: 90px; background: #0f172a; border: 1px solid #475569; color: white; border-radius: 10px; padding: 8px; font-size: 15px; font-weight: 700; text-align: center; }
+        .bet-chip { flex: 1; background: #334155; color: #e2e8f0; border: none; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .bet-chip:active { background: #6366f1; }
+
+        /* Переключатель мини-игр */
+        .game-tabs { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; }
+        .game-tab { flex: 1; background: #1e293b; border: 1px solid #334155; color: #94a3b8; padding: 10px 6px; border-radius: 12px; font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; white-space: nowrap; }
+        .game-tab.active { background: #4f46e5; color: white; border-color: #6366f1; }
+
+        /* Карточки */
+        .card { background: #1e293b; border-radius: 18px; padding: 16px; margin-bottom: 12px; border: 1px solid #334155; }
+        .btn { width: 100%; background: #4f46e5; color: white; border: none; padding: 13px; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; transition: 0.15s; margin-top: 10px; }
+        .btn:active { transform: scale(0.97); }
+        .btn-green { background: #10b981; }
+        .btn-orange { background: #f59e0b; }
+
+        /* Игра 1: Ракета */
+        .rocket-screen { background: #0f172a; border-radius: 14px; height: 150px; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; overflow: hidden; border: 1px solid #334155; }
+        .rocket-mult { font-size: 40px; font-weight: 900; color: #38bdf8; z-index: 2; }
+        .rocket-emoji { font-size: 32px; transition: transform 0.1s; margin-bottom: 4px; }
+        .crashed { color: #ef4444 !important; }
+
+        /* Игра 2: Апгрейдер */
+        .upgrader-circle { width: 140px; height: 140px; border-radius: 50%; border: 8px solid #334155; margin: 10px auto; display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; }
+        .upgrader-chance { font-size: 26px; font-weight: 800; color: #a78bfa; }.mult-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+        .mult-btn { background: #0f172a; border: 1px solid #475569; color: white; padding: 8px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+        .mult-btn.active { border-color: #a78bfa; background: rgba(167, 139, 250, 0.2); }
+
+        /* Игра 3: Курица переходит дорогу */
+        .road-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
+        .road-lane { background: #0f172a; border: 1px dashed #475569; border-radius: 12px; height: 95px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 8px 4px; font-size: 12px; font-weight: 700; color: #94a3b8; }
+        .road-lane.passed { background: rgba(16, 185, 129, 0.15); border-color: #10b981; color: #10b981; }
+        .road-lane.hit { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; }
+        .lane-icon { font-size: 24px; }
+
+        /* Кейсы */
+        .case-row { display: flex; justify-content: space-between; align-items: center; }
+        .case-info h3 { font-size: 16px; margin-bottom: 4px; }
+        .case-info p { font-size: 12px; color: #94a3b8; }
+        .case-btn { width: auto; padding: 10px 16px; margin-top: 0; font-size: 14px; }
+
+        /* Нижняя навигация */
+        .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #1e293b; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #334155; z-index: 100; }
+        .nav-item { text-align: center; color: #94a3b8; font-size: 11px; cursor: pointer; flex: 1; }
+        .nav-item.active { color: #818cf8; font-weight: 700; }
+        .nav-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="balance-box">
+            <div class="balance-title">Баланс</div>
+            <div class="balance-amount" id="balance">50.00 ₽</div>
+        </div>
+        <div class="user-badge" id="username">Игрок</div>
+    </div>
+
+    <div class="container">
+        <!-- РАЗДЕЛ 1: МИНИ-ИГРЫ -->
+        <div id="tab-games" class="section active">
+            
+            <!-- Выбор ставки -->
+            <div class="bet-panel">
+                <div class="bet-label">
+                    <span>Сумма ставки (₽):</span>
+                    <span onclick="setBet(balance)" style="color:#818cf8; cursor:pointer;">Макс</span>
+                </div>
+                <div class="bet-controls">
+                    <input type="number" id="bet-amount" class="bet-input" value="5" min="1">
+                    <button class="bet-chip" onclick="setBet(1)">1 ₽</button>
+                    <button class="bet-chip" onclick="setBet(5)">5 ₽</button>
+                    <button class="bet-chip" onclick="setBet(10)">10 ₽</button>
+                    <button class="bet-chip" onclick="setBet(50)">50 ₽</button>
+                </div>
+            </div>
+
+            <!-- Вкладки игр -->
+            <div class="game-tabs">
+                <div class="game-tab active" onclick="switchGame('rocket', this)">🚀 Ракета</div>
+                <div class="game-tab" onclick="switchGame('upgrader', this)">⚡ Upgrader</div>
+                <div class="game-tab" onclick="switchGame('chicken', this)">🐔 Курица</div>
+            </div>
+
+            <!-- ИГРА: РАКЕТА -->
+            <div id="game-rocket" class="card">
+                <div class="rocket-screen">
+                    <div class="rocket-emoji" id="rocket-icon">🚀</div>
+                    <div class="rocket-mult" id="rocket-mult">1.00x</div>
+                </div>
+                <button id="rocket-btn" class="btn" onclick="toggleRocket()">Запустить ракету</button>
+            </div>
+
+            <!-- ИГРА: UPGRADER -->
+            <div id="game-upgrader" class="card" style="display:none; text-align:center;">
+                <div class="upgrader-circle" id="upgrader-ring"><div style="font-size:11px; color:#94a3b8;">ШАНС</div>
+                    <div class="upgrader-chance" id="upgrader-chance">45%</div>
+                    <div style="font-size:12px; color:#10b981;" id="upgrader-win-preview">Выигрыш: 10 ₽</div>
+                </div>
+                <div class="mult-grid">
+                    <button class="mult-btn" onclick="selectMult(1.5, 60, this)">x1.5</button>
+                    <button class="mult-btn active" onclick="selectMult(2.0, 45, this)">x2.0</button>
+                    <button class="mult-btn" onclick="selectMult(5.0, 18, this)">x5.0</button>
+                    <button class="mult-btn" onclick="selectMult(10.0, 9, this)">x10</button>
+                </div>
+                <button class="btn" onclick="playUpgrader()">Улучшить ставку</button>
+            </div>
+
+            <!-- ИГРА: КУРИЦА ПЕРЕХОДИТ ДОРОГУ -->
+            <div id="game-chicken" class="card" style="display:none;">
+                <div style="font-size:13px; color:#94a3b8; text-align:center;">Проведи курицу через 5 полос движения!</div>
+                <div class="road-grid" id="road-grid">
+                    <div class="road-lane" id="lane-0"><span>x1.4</span><span class="lane-icon">🛣️</span></div>
+                    <div class="road-lane" id="lane-1"><span>x2.0</span><span class="lane-icon">🛣️</span></div>
+                    <div class="road-lane" id="lane-2"><span>x3.0</span><span class="lane-icon">🛣️</span></div>
+                    <div class="road-lane" id="lane-3"><span>x5.0</span><span class="lane-icon">🛣️</span></div>
+                    <div class="road-lane" id="lane-4"><span>x10</span><span class="lane-icon">🏁</span></div>
+                </div>
+                <button id="chicken-step-btn" class="btn" onclick="chickenAction()">Начать переход</button>
+                <button id="chicken-cashout-btn" class="btn btn-green" style="display:none;" onclick="chickenCashout()">Забрать выигрыш</button>
+                document.getElementById('chicken-step-btn');
+const cashBtn = document.getElementById('chicken-cashout-btn');
+if (!chickenActive) {
+const bet = getBet();
+if (bet < 1 || bet > balance) return alert('Проверьте сумму ставки!');
+balance -= bet;
+chickenBet = bet;
+chickenActive = true;
+chickenStep = -1;
+resetRoadUI();
+updateUI();
+}
+// Делаем шаг на следующую полосу
+chickenStep++;
+const lane = document.getElementById('lane-' + chickenStep);
+// Шанс попасть под машину ~28% на каждом шаге
+const hitCar = Math.random() < 0.28;
+if (hitCar) {
+lane.classList.add('hit');
+lane.children[1].innerText = '🚗💥';
+chickenActive = false;
+stepBtn.innerText = 'Начать заново';
+cashBtn.style.display = 'none';
+alert('🚗 Курица попала под машину! Ставка сгорела.');
+} else {
+lane.classList.add('passed');
+lane.children[1].innerText = '🐔';
+const currentWin = chickenBet * roadMults[chickenStep];
+if (chickenStep === 4) {
+// Дошла до финиша!
+balance += currentWin;
+chickenActive = false;
+stepBtn.innerText = 'Начать переход';
+cashBtn.style.display = 'none';
+updateUI();
+alert('🏆 Курица перешла всю дорогу! Выигрыш: ' + currentWin.toFixed(2) + ' ₽');
+} else {
+stepBtn.innerText = 'Шагнуть дальше (x' + roadMults[chickenStep + 1] + ')';
+cashBtn.style.display = 'block';
+cashBtn.innerText = 'Забрать ' + currentWin.toFixed(2) + ' ₽';
+}
+}
+}
+function chickenCashout() {
+if (!chickenActive || chickenStep < 0) return;
+const win = chickenBet * roadMults[chickenStep];
+balance += win;
+chickenActive = false;
+document.getElementById('chicken-step-btn').innerText = 'Начать переход';
+document.getElementById('chicken-cashout-btn').style.display = 'none';
+updateUI();
+alert('💰 Вы забрали ' + win.toFixed(2) + ' ₽!');
+}
+// --- ЛОГИКА 4: КЕЙСЫ ---
+function openCase(price, minWin, maxWin) {
+if (balance < price) return alert('Недостаточно средств для открытия кейса!');
+balance -= price;
+const win = parseFloat((Math.random() * (maxWin - minWin) + minWin).toFixed(2));
+balance += win;
+updateUI();
+alert('📦 Из кейса выпало: ' + win.toFixed(2) + ' ₽!');
+} </script>
+</body>
+</html>
